@@ -27,7 +27,8 @@ from pathlib import Path
 from mib.lexicon import Lexicon
 from mib.policy import (UNREADABLE_PATH, Calibration, apply_reference_date,
                         corpus_revoked_sponsors, corpus_years, decide)
-from mib.schema import FALLBACK_ARRIVAL_DATE, FALLBACK_SPONSOR_ID, Prediction, write_jsonl
+from mib.schema import (FALLBACK_ARRIVAL_DATE, FALLBACK_SPONSOR_ID, Prediction,
+                        write_jsonl, write_rows_jsonl)
 
 # Per-PDF wall-clock ceiling. The budget is averaged over the set, so an
 # individual packet may exceed six seconds without stalling the batch.
@@ -313,11 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     _enforce_output_schema(ordered)
 
     output = Path(args.output_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    import json
-    with open(output, "w") as f:
-        for row in ordered:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    write_rows_jsonl(output, ordered)
 
     print(f"[info] wrote {len(ordered)} predictions to {output}", file=sys.stderr)
     return 0

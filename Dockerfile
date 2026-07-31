@@ -20,9 +20,12 @@ RUN chmod +x /app/run.sh
 
 # The scoring harness mounts the root filesystem read-only; keep all scratch in
 # /tmp and never assume the working directory is writable.
+# Tesseract uses OpenMP internally. OMP_THREAD_LIMIT is the effective hard cap;
+# OMP_NUM_THREADS alone is not consistently honored by libtesseract.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     TMPDIR=/tmp \
+    OMP_THREAD_LIMIT=1 \
     OMP_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1
 

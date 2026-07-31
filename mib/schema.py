@@ -11,9 +11,11 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 
 FIELDNAMES = [
     "case_id",
@@ -57,15 +59,32 @@ class Prediction:
         return row
 
 
-def write_jsonl(path: str | Path, predictions: Iterable[Prediction]) -> int:
+def write_rows_jsonl(path: str | Path, rows: Iterable[Mapping]) -> int:
+    """Atomically publish JSONL rows on the output filesystem."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     count = 0
-    with open(path, "w") as f:
-        for pred in predictions:
-            f.write(json.dumps(pred.to_row(), sort_keys=True) + "\n")
-            count += 1
+    fd, tmp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", text=True)
+    try:
+        with os.fdopen(fd, "w") as f:
+            for row in rows:
+                f.write(json.dumps(row, sort_keys=True) + "\n")
+                count += 1
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        raise
     return count
+
+
+def write_jsonl(path: str | Path, predictions: Iterable[Prediction]) -> int:
+    return write_rows_jsonl(path, (prediction.to_row() for prediction in predictions))
 
 
 # Structurally-valid placeholders for fields no trusted evidence could supply.

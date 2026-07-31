@@ -3,12 +3,18 @@
 Offline document extraction and adjudication pipeline for 8090's
 *Intergalactic Intake* challenge.
 
+This repository starts from Zubair Jashim's public MIT-licensed
+[`zubalr/mib-intake`](https://github.com/zubalr/mib-intake). The upstream
+history and license are preserved, and our changes are recorded in
+[`ATTRIBUTION.md`](ATTRIBUTION.md) and [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
 The pipeline reads a directory of adversarial PDF case packets and writes one
 JSONL prediction per packet. Each prediction contains nine extracted fields,
 an `APPROVED`, `DENIED`, or `NEEDS_REVIEW` decision, and a calibrated
 confidence.
 
-On the public training set the shipped image scores **133.93 / 150**. The
+The inherited upstream image scores **133.93 / 150** on the public training
+set. The
 repeated out-of-fold estimate is **128.53 / 150, SE 0.16**.
 
 | Section | Training set | Out of fold |
