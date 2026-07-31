@@ -97,6 +97,53 @@ Official evaluator for E003 + E004 on the same 200-record slice:
 Scratch artifacts: `dev200-e004.jsonl`, `dev200-e004-eval.json`, and
 `dev200-e004-cases.jsonl`.
 
+## E005: Full-corpus context reproduction
+
+Status: retained as the comparison baseline for subsequent full-train deltas.
+
+The final extraction cache contains all 1,000 packets, zero failures, and was
+built in 2,831 seconds (`2.83 s/PDF`). Full-context replay confirms that the
+original 200-case cache understated sponsor-derived denials:
+
+| Measure | 200-case local context | 200-case full context | Delta |
+| --- | ---: | ---: | ---: |
+| Extraction | 44.1278 | 44.2611 | +0.1333 |
+| Classification | 68.6500 | 70.4500 | **+1.8000** |
+| Calibration | 16.4360 | 16.7555 | **+0.3195** |
+| Total | 129.2137 | **131.4666** | **+2.2528** |
+| CFA | 11 | **8** | **-3** |
+
+The first full 1,000-case reproduction with E003/E004 scores **133.4197**:
+44.2011 extraction, 72.2900 classification, 16.9286 calibration, and 22
+catastrophic false approvals. This local Tesseract run is descriptive until the
+exact Docker contract can be reproduced.
+
+Scratch artifacts: `cache-train-full.pkl`, `e005-full-train*.json*`, and
+`e005-dev200-full-context*.json*`.
+
+## E006: Recover a clipped `Fee Status` label
+
+Status: retained.
+
+The visibly readable receipt in `MIB-000478` OCRs as
+`'ee Status: unpaid`; the missing leading `F` prevented label matching and sent
+the packet to the `fee_unknown` approval path. A narrow two-word OCR alias now
+recovers the field without broadening free-text fee matching.
+
+Fresh extraction changes this case from false `APPROVED` at confidence 0.6611
+to correct `DENIED` at 0.8873. Official full-training delta:
+
+| Measure | E005 | E006 | Delta |
+| --- | ---: | ---: | ---: |
+| Extraction | 44.2011 | 44.2056 | +0.0044 |
+| Classification | 72.2900 | 72.4100 | **+0.1200** |
+| Calibration | 16.9286 | 16.9455 | **+0.0170** |
+| Total | 133.4197 | **133.5611** | **+0.1414** |
+| CFA | 22 | **21** | **-1** |
+
+Scratch artifacts: `e006-full-train.jsonl`, `e006-full-train-eval.json`, and
+`e006-full-train-cases.jsonl`.
+
 ## E001: Runtime and artifact hardening
 
 Status: retained, score-neutral by construction.

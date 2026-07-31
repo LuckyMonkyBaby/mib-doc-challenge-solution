@@ -311,6 +311,10 @@ class TestFeeFromReceipt:
         assert parse_fields("Amount $809.00")[2].get("receipt_fee_status") is None
         assert parse_fields("Waiver Code N/A")[2].get("receipt_fee_status") is None
 
+    def test_clipped_leading_f_still_reads_status(self):
+        fields = parse_fields("'ee Status: unpaid")[0]
+        assert fields.get("fee_status") == "unpaid"
+
     def test_readable_waiver_resolves_damaged_status(self, monkeypatch):
         evidence = PacketEvidence(case_id="MIB-000001")
         evidence.waiver_code = "DIP-WAIVER"

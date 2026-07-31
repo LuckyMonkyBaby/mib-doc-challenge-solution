@@ -50,6 +50,10 @@ OCR_LABELS = {
     "registry name": "applicant_name",
     "case id": "_case_id",
     "fee status": "fee_status",
+    # Left-edge scan clipping can remove the first glyph while leaving the
+    # separator and value perfectly legible (``'ee Status: unpaid``). This
+    # two-word alias is specific enough not to collide with another field.
+    "ee status": "fee_status",
     "waiver code": "_waiver_code",
     "registry status": "_registry_status",
     "observed flags": "_observed_flags",
