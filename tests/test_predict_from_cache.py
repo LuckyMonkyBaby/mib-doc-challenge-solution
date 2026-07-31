@@ -63,3 +63,29 @@ def test_separate_context_cache_supplies_revoked_sponsor_frequency(monkeypatch):
 
     assert without == [{"revoked": False}]
     assert with_context == [{"revoked": True}]
+
+
+def test_case_filter_limits_output_but_not_context(monkeypatch):
+    target = _row("MIB-000001", "SPN-9999")
+    other = _row("MIB-000002", "SPN-1234")
+    context_rows = [_row(f"MIB-{i:06d}", f"SPN-{i:04d}")
+                    for i in range(3, 404)]
+    context_rows.extend(_row(f"MIB-{i:06d}", "SPN-9999")
+                        for i in range(404, 414))
+    cache = {"rows": [target, other, *context_rows]}
+
+    monkeypatch.setattr(
+        "tools.predict_from_cache.finalize",
+        lambda printed, record, *args, **kwargs: SimpleNamespace(
+            to_row=lambda: {
+                "case_id": record.case_id,
+                "revoked": record.sponsor_revoked_in_packet,
+            }),
+    )
+    monkeypatch.setattr("tools.predict_from_cache._enforce_output_schema",
+                        lambda rows: None)
+
+    rows = build_rows(cache, Calibration(), Lexicon(),
+                      case_ids={"MIB-000001"})
+
+    assert rows == [{"case_id": "MIB-000001", "revoked": True}]

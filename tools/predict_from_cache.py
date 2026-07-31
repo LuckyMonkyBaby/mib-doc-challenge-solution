@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 from pathlib import Path
 
 from mib.cli import (_enforce_output_schema, corpus_median_date,
@@ -27,8 +28,11 @@ from tools.build_cache import load_cache
 def build_rows(cache: dict, calibration: Calibration, lexicon: Lexicon,
                adjudicator=None,
                model_paths: set[str] | None = None,
-               context_cache: dict | None = None) -> list[dict]:
+               context_cache: dict | None = None,
+               case_ids: set[str] | None = None) -> list[dict]:
     rows = cache["rows"]
+    if case_ids is not None:
+        rows = [row for row in rows if row["case_id"] in case_ids]
     # Corpus facts must come from the corpus, not whichever slice is scored.
     # Revoked-sponsor frequency deliberately turns off on small corpora, so a
     # 200-case replay otherwise behaves unlike those records in production.
@@ -67,6 +71,11 @@ def main() -> None:
         help="Optional full-corpus cache used only for reference date, year, "
              "median-date, and revoked-sponsor context.",
     )
+    ap.add_argument(
+        "--case-ids-csv", type=Path,
+        help="Optional CSV with a case_id column. Emit only those cases while "
+             "still deriving corpus context from the complete cache.",
+    )
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--calibration", type=Path, default=None)
     ap.add_argument("--model", type=Path, default=None,
@@ -92,8 +101,16 @@ def main() -> None:
     if args.model_paths is not None:
         model_paths = {path.strip() for path in args.model_paths.split(",")
                        if path.strip()}
+    case_ids = None
+    if args.case_ids_csv:
+        with open(args.case_ids_csv, newline="") as f:
+            reader = csv.DictReader(f)
+            if not reader.fieldnames or "case_id" not in reader.fieldnames:
+                raise SystemExit(f"{args.case_ids_csv} has no case_id column")
+            case_ids = {row["case_id"].strip() for row in reader
+                        if row.get("case_id", "").strip()}
     rows = build_rows(cache, calibration, lexicon, adjudicator, model_paths,
-                      context_cache)
+                      context_cache, case_ids)
     write_rows_jsonl(args.out, rows)
     print(f"Wrote {len(rows)} predictions to {args.out}")
 
