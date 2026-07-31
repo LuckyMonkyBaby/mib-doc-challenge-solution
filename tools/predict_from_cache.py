@@ -12,26 +12,32 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 from mib.cli import (_enforce_output_schema, corpus_median_date,
                      corpus_reference_date, fallback_prediction)
 from mib.lexicon import Lexicon
 from mib.policy import (Calibration, apply_reference_date, corpus_revoked_sponsors,
-                        corpus_years)
+                        corpus_years, decision_path)
 from mib.pipeline import finalize, resolve_printed_date
+from mib.schema import write_rows_jsonl
 from tools.build_cache import load_cache
 
 
 def build_rows(cache: dict, calibration: Calibration, lexicon: Lexicon,
-               adjudicator=None) -> list[dict]:
+               adjudicator=None,
+               model_paths: set[str] | None = None,
+               context_cache: dict | None = None) -> list[dict]:
     rows = cache["rows"]
-    good = [r for r in rows if not r["failed"]]
-    reference = corpus_reference_date([r["record"] for r in good])
-    revoked = corpus_revoked_sponsors([r["record"] for r in good])
-    median_date = corpus_median_date([r["record"] for r in good])
-    years = corpus_years([r["record"] for r in good])
+    # Corpus facts must come from the corpus, not whichever slice is scored.
+    # Revoked-sponsor frequency deliberately turns off on small corpora, so a
+    # 200-case replay otherwise behaves unlike those records in production.
+    context_rows = (context_cache or cache)["rows"]
+    context_records = [r["record"] for r in context_rows if not r["failed"]]
+    reference = corpus_reference_date(context_records)
+    revoked = corpus_revoked_sponsors(context_records)
+    median_date = corpus_median_date(context_records)
+    years = corpus_years(context_records)
 
     out: list[dict] = []
     for row in rows:
@@ -41,8 +47,12 @@ def build_rows(cache: dict, calibration: Calibration, lexicon: Lexicon,
             continue
         record = apply_reference_date(row["record"], reference, revoked)
         resolve_printed_date(row["printed"], record, median_date, years)
+        routed_adjudicator = adjudicator
+        if model_paths is not None and decision_path(record) not in model_paths:
+            routed_adjudicator = None
         prediction = finalize(row["printed"], record, row["note"], calibration,
-                              adjudicator=adjudicator, features=row.get("features"))
+                              adjudicator=routed_adjudicator,
+                              features=row.get("features"))
         out.append(prediction.to_row())
 
     _enforce_output_schema(out)
@@ -52,13 +62,24 @@ def build_rows(cache: dict, calibration: Calibration, lexicon: Lexicon,
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cache", required=True, type=Path)
+    ap.add_argument(
+        "--context-cache", type=Path,
+        help="Optional full-corpus cache used only for reference date, year, "
+             "median-date, and revoked-sponsor context.",
+    )
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--calibration", type=Path, default=None)
     ap.add_argument("--model", type=Path, default=None,
                     help="Optional trained adjudicator (.joblib).")
+    ap.add_argument(
+        "--model-paths",
+        help="Comma-separated deterministic decision paths allowed to reach "
+             "the model. Omit to preserve the shipped all-path behavior.",
+    )
     args = ap.parse_args()
 
     cache = load_cache(args.cache)
+    context_cache = load_cache(args.context_cache) if args.context_cache else None
     calibration = Calibration(args.calibration) if args.calibration else Calibration()
     lexicon = Lexicon()
 
@@ -67,11 +88,13 @@ def main() -> None:
         from mib.model import Adjudicator
         adjudicator = Adjudicator.load(args.model)
 
-    rows = build_rows(cache, calibration, lexicon, adjudicator)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out, "w") as f:
-        for row in rows:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    model_paths = None
+    if args.model_paths is not None:
+        model_paths = {path.strip() for path in args.model_paths.split(",")
+                       if path.strip()}
+    rows = build_rows(cache, calibration, lexicon, adjudicator, model_paths,
+                      context_cache)
+    write_rows_jsonl(args.out, rows)
     print(f"Wrote {len(rows)} predictions to {args.out}")
 
 

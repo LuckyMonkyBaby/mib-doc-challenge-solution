@@ -29,6 +29,7 @@ from mib.policy import (
     Calibration,
     Record,
     decision_path,
+    registry_status_is_embargoed,
 )
 
 _CALIBRATION: Calibration | None = None
@@ -174,7 +175,7 @@ def packet_features(ev: PacketEvidence, record: Record) -> dict[str, float]:
     feats["has_hardship_waiver"] = float(record.has_hardship_waiver)
     feats["has_diplomatic_note"] = float(record.has_diplomatic_note)
     feats["registry_embargo"] = float(
-        bool(ev.registry_status) and "EMBARGO" in (ev.registry_status or "").upper())
+        registry_status_is_embargoed(ev.registry_status))
     feats["registry_present"] = float(ev.registry_status is not None)
 
     # -- Document shape ----------------------------------------------------

@@ -66,6 +66,23 @@ IMPLAUSIBLE_DATE_DAYS = 400
 UNKNOWN = "unknown"
 
 
+def registry_status_is_embargoed(status: str | None) -> bool:
+    """Whether a registry status asserts an embargo rather than a review.
+
+    ``EMBARGO REVIEW`` is an instruction to review, not evidence that the
+    disqualifying ``planetary_embargo`` flag is present.  Negated and cleared
+    variants likewise must not become adverse evidence merely because they
+    contain the substring ``EMBARGO``.
+    """
+    if not status:
+        return False
+    normalized = " ".join(status.upper().replace("_", " ").split())
+    if "EMBARGO" not in normalized:
+        return False
+    non_adverse = ("REVIEW", "CLEAR", "NONE", "NO EMBARGO", "NOT EMBARGO")
+    return not any(cue in normalized for cue in non_adverse)
+
+
 def corpus_revoked_sponsors(records) -> frozenset[str]:
     """Sponsor ids that are over-represented in the corpus being scored.
 

@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import pickle
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -82,7 +84,14 @@ def main() -> None:
 
     started = time.time()
     with ProcessPoolExecutor(max_workers=args.workers, initializer=_init) as pool:
-        rows = list(pool.map(_one, [str(p) for p in pdfs], chunksize=8))
+        rows = []
+        for completed, row in enumerate(
+                pool.map(_one, [str(p) for p in pdfs], chunksize=8), 1):
+            rows.append(row)
+            if completed % 25 == 0 or completed == len(pdfs):
+                elapsed = time.time() - started
+                print(f"  ...{completed}/{len(pdfs)} "
+                      f"({elapsed / completed:.2f}s/PDF)", flush=True)
     elapsed = time.time() - started
 
     failed = sum(r["failed"] for r in rows)
@@ -93,8 +102,20 @@ def main() -> None:
         "rows": rows,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out, "wb") as f:
-        pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=args.out.parent, prefix=f".{args.out.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, args.out)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        raise
 
     print(f"Cached {len(rows)} packets to {args.out}")
     print(f"  fingerprint : {payload['fingerprint']}")

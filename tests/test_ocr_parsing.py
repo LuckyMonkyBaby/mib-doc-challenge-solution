@@ -1,6 +1,8 @@
 """Regression tests for OCR text interpretation."""
 
 from mib import pipeline, policy
+from mib.extract import PacketEvidence
+from mib.lexicon import Lexicon
 from mib.ocr import mine_literals, parse_fields
 from mib.validate import looks_damaged, valid_for_field
 
@@ -56,6 +58,21 @@ class TestLiteralMining:
 
     def test_label_may_be_garbled(self):
         assert mine_literals("Antvel Deter 2026-03-15")["arrival_date"] == ["2026-03-15"]
+
+
+class TestRegistryEmbargo:
+    def test_review_clear_and_negation_are_not_adverse(self):
+        for status in ("EMBARGO REVIEW", "EMBARGO CLEAR", "NO EMBARGO", None):
+            assert not policy.registry_status_is_embargoed(status)
+
+    def test_explicit_embargo_is_adverse(self):
+        assert policy.registry_status_is_embargoed("PLANETARY EMBARGO ACTIVE")
+
+    def test_review_status_does_not_create_a_risk_flag(self):
+        evidence = PacketEvidence(case_id="MIB-000001",
+                                  registry_status="EMBARGO REVIEW")
+        assert "planetary_embargo" not in pipeline._derive_risk_flags(
+            evidence, Lexicon())
 
 
 class TestDamageDetection:
@@ -293,6 +310,19 @@ class TestFeeFromReceipt:
     def test_needs_both_facts(self):
         assert parse_fields("Amount $809.00")[2].get("receipt_fee_status") is None
         assert parse_fields("Waiver Code N/A")[2].get("receipt_fee_status") is None
+
+    def test_readable_waiver_resolves_damaged_status(self, monkeypatch):
+        evidence = PacketEvidence(case_id="MIB-000001")
+        evidence.waiver_code = "DIP-WAIVER"
+        evidence.damaged_fields.add("fee_status")
+        monkeypatch.setattr(pipeline, "parse_packet", lambda path: evidence)
+
+        extraction = pipeline.extract_packet("ignored.pdf", Lexicon())
+
+        assert extraction.printed["fee_status"] == "waived"
+        assert extraction.record.fee_status == "waived"
+        assert extraction.record.has_hardship_waiver
+        assert extraction.record.has_diplomatic_note
 
 
 class TestFeeStatedUnknown:

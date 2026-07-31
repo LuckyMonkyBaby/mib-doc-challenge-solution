@@ -41,6 +41,7 @@ from mib.policy import (
     UNKNOWN,
     Calibration,
     Record,
+    registry_status_is_embargoed,
     repair_year,
 )
 from mib.schema import FALLBACK_ARRIVAL_DATE, FALLBACK_SPONSOR_ID, Prediction
@@ -127,7 +128,7 @@ def _derive_risk_flags(ev: PacketEvidence, lexicon: Lexicon) -> set[str]:
             flags.add(snapped)
 
     # The registry extract states embargo status directly.
-    if ev.registry_status and "EMBARGO" in ev.registry_status.upper():
+    if registry_status_is_embargoed(ev.registry_status):
         flags.add("planetary_embargo")
 
     # A sponsor letter naming a different sponsor than the intake form.
@@ -246,9 +247,19 @@ def extract_packet(pdf_path: Path, lexicon: Lexicon) -> "Extraction":
             fee = candidate
             fee_observed = True
 
-    # Print what the document said, including a stated "unknown" -- guessing the
-    # prior mode there overwrites a correct value with `paid`. The fallback is
-    # only for fields nothing trustworthy stated.
+    waiver = (ev.waiver_code or "").upper()
+    has_waiver = bool(waiver and waiver not in ("N/A", "NONE"))
+    if not fee_observed and has_waiver:
+        # A readable waiver code is fee evidence even if the adjacent status
+        # cell is damaged.  The policy already trusts this same evidence as the
+        # documented exception to an unpaid fee; printing the prior mode
+        # ("paid") made the extraction output contradict that policy record.
+        fee = "waived"
+        fee_observed = True
+
+    # Print what the document said or established, including a stated
+    # "unknown". Guessing the prior mode there overwrites a correct value with
+    # `paid`; the fallback is only for fields nothing trustworthy established.
     printed["fee_status"] = fee if fee_observed else lexicon.prior_mode("fee_status")
 
     flags = _derive_risk_flags(ev, lexicon)
@@ -265,7 +276,6 @@ def extract_packet(pdf_path: Path, lexicon: Lexicon) -> "Extraction":
                    or ev.risk_panel_read
                    or ev.note_finding is not None) and not ev.risk_panel_missing
 
-    waiver = (ev.waiver_code or "").upper()
     record = Record(
         case_id=ev.case_id,
         visa_class=resolved.get("visa_class", UNKNOWN),
@@ -275,7 +285,7 @@ def extract_packet(pdf_path: Path, lexicon: Lexicon) -> "Extraction":
         arrival_date=resolved.get("arrival_date", UNKNOWN),
         risk_flags=frozenset(flags),
         receipt_date=None,
-        has_hardship_waiver=bool(waiver and waiver not in ("N/A", "NONE")),
+        has_hardship_waiver=has_waiver,
         has_diplomatic_note="DIP" in waiver,
         arrival_date_untrusted="arrival_date" not in resolved,
         injection_detected=ev.injection_detected,
