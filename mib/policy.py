@@ -36,6 +36,13 @@ REVIEW_FLAGS = frozenset({
     "identity_conflict", "sponsor_mismatch", "illegible_biometrics", "rescinded_denial",
 })
 
+# Repeated visible adjudicator notes identify these home-world embargoes. The
+# hard pair is disqualifying for every visa class; Wolf-1061c is exempt for
+# diplomats, matching the FIELD_MANUAL's diplomatic exception pattern.
+# These are corpus facts like the extra revoked sponsors, not case-keyed data.
+HARD_EMBARGO_WORLDS = frozenset({"Eris Relay", "TRAPPIST-1e"})
+SOFT_EMBARGO_WORLDS = frozenset({"Wolf-1061c"})
+
 # FIELD_MANUAL.md publishes three revoked sponsors and states plainly that
 # "other revoked sponsors may appear in examples".
 #
@@ -222,6 +229,7 @@ class Record:
 
     case_id: str
     visa_class: str = UNKNOWN
+    home_world: str = UNKNOWN
     sponsor_id: str = UNKNOWN
     fee_status: str = UNKNOWN
     arrival_date: str = UNKNOWN
@@ -293,6 +301,9 @@ def decision_path(record: Record) -> str:
     if record.fee_status == "unpaid" and not record.has_hardship_waiver:
         # A visible hardship waiver is the documented exception.
         return "fee_unpaid"
+    if visa_known and record.visa_class != "DIP-1" \
+            and record.home_world in SOFT_EMBARGO_WORLDS:
+        return "embargo_home_world"
 
     # Tier 2: present adverse evidence.
     # DIP-1 is exempt from the sponsor requirement, so a revoked sponsor is only
@@ -305,6 +316,15 @@ def decision_path(record: Record) -> str:
             # "visible adjudicator stamp wins" precedence rule.
             return "sponsor_revoked_override" if record.has_approval_override \
                 else "sponsor_revoked"
+
+    # A readable stale arrival is a concrete denial condition and therefore
+    # outranks flags that merely request review. Preserve the documented
+    # diplomatic-note exemption before applying the denial.
+    stale = _is_stale(record)
+    if stale is True:
+        if record.visa_class == "DIP-1" and record.has_diplomatic_note:
+            return "stale_dip_exempt"
+        return "stale_arrival"
 
     if flags & REVIEW_FLAGS:
         # Never APPROVED in training. Multiple review flags escalate.
@@ -323,14 +343,6 @@ def decision_path(record: Record) -> str:
         # disqualifying evidence above: a stated-unknown fee does not rescue a
         # packet that a revoked sponsor or a disqualifying flag already denies.
         return "fee_stated_unknown"
-
-    # Staleness needs a readable arrival date, so it is present-evidence by
-    # construction. `None` means undeterminable and falls through to tier 3.
-    stale = _is_stale(record)
-    if stale is True:
-        if record.visa_class == "DIP-1" and record.has_diplomatic_note:
-            return "stale_dip_exempt"
-        return "stale_arrival"
 
     # Tier 3: missing evidence.
     # Nothing visible decided the case, so now the gaps get a say.

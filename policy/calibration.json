@@ -59,6 +59,11 @@
       "DENIED": 0.970442,
       "NEEDS_REVIEW": 0.014545
     },
+    "embargo_home_world": {
+      "APPROVED": 0.021018,
+      "DENIED": 0.958618,
+      "NEEDS_REVIEW": 0.020364
+    },
     "fee_stated_unknown": {
       "APPROVED": 0.038533,
       "DENIED": 0.057467,

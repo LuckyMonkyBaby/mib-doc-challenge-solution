@@ -74,6 +74,30 @@ class TestRegistryEmbargo:
         assert "planetary_embargo" not in pipeline._derive_risk_flags(
             evidence, Lexicon())
 
+    def test_hard_embargo_world_recovers_planetary_flag(self):
+        evidence = PacketEvidence(case_id="MIB-000001")
+        flags = pipeline._derive_risk_flags(
+            evidence, Lexicon(), home_world="TRAPPIST-1e")
+        assert "planetary_embargo" in flags
+
+    def test_soft_embargo_denies_non_diplomat_only(self):
+        ordinary = policy.Record(case_id="MIB-000001", visa_class="XW-1",
+                                 home_world="Wolf-1061c")
+        diplomat = policy.Record(case_id="MIB-000002", visa_class="DIP-1",
+                                 home_world="Wolf-1061c")
+        assert policy.decision_path(ordinary) == "embargo_home_world"
+        assert policy.decision_path(diplomat) != "embargo_home_world"
+
+    def test_staleness_outranks_review_only_flag(self):
+        record = policy.Record(
+            case_id="MIB-000003",
+            visa_class="XW-1",
+            arrival_date="2025-01-01",
+            receipt_date="2026-01-01",
+            risk_flags=frozenset({"illegible_biometrics"}),
+        )
+        assert policy.decision_path(record) == "stale_arrival"
+
 
 class TestDamageDetection:
     def test_truncated_marker_rejected(self):

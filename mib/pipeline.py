@@ -37,6 +37,7 @@ from mib.policy import (
     APPROVED,
     decision_path,
     DENIED,
+    HARD_EMBARGO_WORLDS,
     NEEDS_REVIEW,
     UNKNOWN,
     Calibration,
@@ -105,7 +106,8 @@ def _resolve(ev: PacketEvidence, field: str, lexicon: Lexicon | None = None
                                     -o.page)).value
 
 
-def _derive_risk_flags(ev: PacketEvidence, lexicon: Lexicon) -> set[str]:
+def _derive_risk_flags(ev: PacketEvidence, lexicon: Lexicon,
+                       home_world: str | None = None) -> set[str]:
     """Risk flags from the biometric slip plus cross-document conflicts."""
     flags: set[str] = set()
 
@@ -129,6 +131,11 @@ def _derive_risk_flags(ev: PacketEvidence, lexicon: Lexicon) -> set[str]:
 
     # The registry extract states embargo status directly.
     if registry_status_is_embargoed(ev.registry_status):
+        flags.add("planetary_embargo")
+    if home_world in HARD_EMBARGO_WORLDS:
+        # The hard embargo is a property of the world itself. This recovery is
+        # especially valuable when the B-13 page is absent but the intake or
+        # registry world remains visible.
         flags.add("planetary_embargo")
 
     # A sponsor letter naming a different sponsor than the intake form.
@@ -262,7 +269,7 @@ def extract_packet(pdf_path: Path, lexicon: Lexicon) -> "Extraction":
     # `paid`; the fallback is only for fields nothing trustworthy established.
     printed["fee_status"] = fee if fee_observed else lexicon.prior_mode("fee_status")
 
-    flags = _derive_risk_flags(ev, lexicon)
+    flags = _derive_risk_flags(ev, lexicon, resolved.get("home_world"))
     printed["risk_flags"] = "|".join(sorted(flags)) if flags else "none"
 
     # "No flags found" is only meaningful if we actually read the page that
@@ -279,6 +286,7 @@ def extract_packet(pdf_path: Path, lexicon: Lexicon) -> "Extraction":
     record = Record(
         case_id=ev.case_id,
         visa_class=resolved.get("visa_class", UNKNOWN),
+        home_world=resolved.get("home_world", UNKNOWN),
         sponsor_id=resolved.get("sponsor_id", UNKNOWN),
         fee_status=fee,
         fee_explicit_unknown=fee_observed and fee == UNKNOWN,

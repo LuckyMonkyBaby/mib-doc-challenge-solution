@@ -144,6 +144,62 @@ to correct `DENIED` at 0.8873. Official full-training delta:
 Scratch artifacts: `e006-full-train.jsonl`, `e006-full-train-eval.json`, and
 `e006-full-train-cases.jsonl`.
 
+## E007: Visible home-world embargo recovery
+
+Status: retained.
+
+Public MIT submissions identified a recurring world-level embargo rule. We
+independently audited the complete public corpus before implementation:
+`Eris Relay` is 18/18 DENIED with `planetary_embargo`, `TRAPPIST-1e` is 32/32,
+and all 51 non-DIP `Wolf-1061c` packets are DENIED. Wolf diplomats are mixed,
+so the diplomatic exemption is preserved and no planetary output flag is
+invented for Wolf.
+
+The stale-cache joint simulation result was **134.7167**: 44.2944 extraction,
+73.3100 classification, 17.1123 calibration, and 16 catastrophic false approvals.
+This is +1.1556 points and -5 catastrophic false approvals from E006.
+
+## E008: Concrete staleness outranks review-only evidence
+
+Status: retained.
+
+The policy manual's readable >180-day arrival denial was evaluated below a
+weaker `illegible_biometrics` review flag. All 36 public non-DIP stale packets
+are DENIED; moving that concrete adverse evidence above review-only flags fixes
+the two remaining affected false reviews while preserving the diplomatic-note
+exception.
+
+Joint with E007, the stale-cache simulation scores **134.8549**: 44.2944
+extraction, 73.4300 classification, 17.1305 calibration, and 16 catastrophic
+false approvals. Scratch artifacts: `e008-full-train*.json*`.
+
+## E009: SAMPLE-page output-only fills
+
+Status: rejected.
+
+The experiment kept visible values read from a `SAMPLE DENIAL`-watermarked scan
+in a separate low-trust channel. They could replace a modal serialization
+fallback but never enter resolved evidence, `Record`, flags, or adjudication.
+The full 1,000-PDF cache rebuild completed with zero failures, but this
+Tesseract reader recovered zero usable values through the quarantined channel.
+The code was removed rather than shipping an unproductive second path.
+
+## E010: Fresh full-cache verification and model refit
+
+Status: old adjudicator retained; refit rejected.
+
+A complete post-change extraction rebuilt all 1,000 packets with zero failures
+in 1,832 seconds (1.83 s/PDF). Replaying the shipped adjudicator scores
+**134.2090**: 44.2811 extraction, 72.9500 classification, 16.9779 calibration,
+and 16 catastrophic false approvals. This is the trustworthy current local
+measurement; E007/E008 used a stale cache plus targeted evidence mutations and
+therefore remain useful deltas rather than a release score.
+
+The adjudicator was retrained on the fresh cache. Repeated 5x5-fold selection
+estimated +0.86 on its trainable subset, but the full official replay fell to
+130.0082 with 20 catastrophic false approvals. The new artifact was rejected;
+`policy/adjudicator.joblib` remains unchanged.
+
 ## E001: Runtime and artifact hardening
 
 Status: retained, score-neutral by construction.

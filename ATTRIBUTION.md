@@ -17,3 +17,12 @@ answer-key value may be copied into this repository.
   scoring allocation.
 - Made JSONL publication atomic so an interrupted run cannot leave a partially
   replaced final artifact.
+
+## Additional public MIT sources
+
+- Adapted the general hard/soft home-world embargo idea from Marina Zarras's
+  MIT-licensed
+  [`mzarras/mib-doc-challenge`](https://github.com/mzarras/mib-doc-challenge),
+  particularly `AUDIT.md`, `mib/extract.py`, and `mib/pipeline.py`. The code here
+  is independently implemented against this repository's evidence model. World
+  rules were re-measured over all 1,000 public training rows.
