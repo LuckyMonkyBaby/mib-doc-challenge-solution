@@ -38,16 +38,19 @@ PER_PDF_TIMEOUT_S = 55
 _LEXICON: Lexicon | None = None
 _CALIBRATION: Calibration | None = None
 _ADJUDICATOR = None
+_CONFIDENCE = None
 
 
 def _worker_init() -> None:
     """Load shared read-only resources once per worker process."""
-    global _LEXICON, _CALIBRATION, _ADJUDICATOR
+    global _LEXICON, _CALIBRATION, _ADJUDICATOR, _CONFIDENCE
     _LEXICON = Lexicon()
     _CALIBRATION = Calibration()
     # The deterministic paths remain available if the model cannot be loaded.
     from mib.model import Adjudicator
     _ADJUDICATOR = Adjudicator.try_load()
+    from mib.confidence import ConfidenceCalibrator
+    _CONFIDENCE = ConfidenceCalibrator.try_load()
 
 
 def fallback_prediction(case_id: str, lexicon: Lexicon, calibration: Calibration,
@@ -293,9 +296,13 @@ def main(argv: list[str] | None = None) -> int:
             continue
         record = apply_reference_date(row["record"], reference, revoked)
         resolve_printed_date(row["printed"], record, median_date, years)
-        final[case_id] = finalize(
+        prediction = finalize(
             row["printed"], record, row["note"], _CALIBRATION,
             adjudicator=_ADJUDICATOR, features=row.get("features")).to_row()
+        if _CONFIDENCE is not None:
+            prediction["confidence"] = _CONFIDENCE.calibrate(
+                prediction, row.get("features"))
+        final[case_id] = prediction
     rows = final
 
     # Belt and braces: assert one row per input PDF before writing.

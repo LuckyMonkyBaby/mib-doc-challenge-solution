@@ -29,7 +29,8 @@ def build_rows(cache: dict, calibration: Calibration, lexicon: Lexicon,
                adjudicator=None,
                model_paths: set[str] | None = None,
                context_cache: dict | None = None,
-               case_ids: set[str] | None = None) -> list[dict]:
+               case_ids: set[str] | None = None,
+               confidence_calibrator=None) -> list[dict]:
     rows = cache["rows"]
     if case_ids is not None:
         rows = [row for row in rows if row["case_id"] in case_ids]
@@ -57,7 +58,11 @@ def build_rows(cache: dict, calibration: Calibration, lexicon: Lexicon,
         prediction = finalize(row["printed"], record, row["note"], calibration,
                               adjudicator=routed_adjudicator,
                               features=row.get("features"))
-        out.append(prediction.to_row())
+        prediction_row = prediction.to_row()
+        if confidence_calibrator is not None:
+            prediction_row["confidence"] = confidence_calibrator.calibrate(
+                prediction_row, row.get("features"))
+        out.append(prediction_row)
 
     _enforce_output_schema(out)
     return out
@@ -80,6 +85,8 @@ def main() -> None:
     ap.add_argument("--calibration", type=Path, default=None)
     ap.add_argument("--model", type=Path, default=None,
                     help="Optional trained adjudicator (.joblib).")
+    ap.add_argument("--confidence", type=Path, default=None,
+                    help="Optional confidence-only calibrator (.joblib).")
     ap.add_argument(
         "--model-paths",
         help="Comma-separated deterministic decision paths allowed to reach "
@@ -96,6 +103,10 @@ def main() -> None:
     if args.model:
         from mib.model import Adjudicator
         adjudicator = Adjudicator.load(args.model)
+    confidence_calibrator = None
+    if args.confidence:
+        from mib.confidence import ConfidenceCalibrator
+        confidence_calibrator = ConfidenceCalibrator.load(args.confidence)
 
     model_paths = None
     if args.model_paths is not None:
@@ -110,7 +121,8 @@ def main() -> None:
             case_ids = {row["case_id"].strip() for row in reader
                         if row.get("case_id", "").strip()}
     rows = build_rows(cache, calibration, lexicon, adjudicator, model_paths,
-                      context_cache, case_ids)
+                      context_cache, case_ids,
+                      confidence_calibrator=confidence_calibrator)
     write_rows_jsonl(args.out, rows)
     print(f"Wrote {len(rows)} predictions to {args.out}")
 

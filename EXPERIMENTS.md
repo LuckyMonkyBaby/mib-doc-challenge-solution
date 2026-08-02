@@ -200,6 +200,39 @@ estimated +0.86 on its trainable subset, but the full official replay fell to
 130.0082 with 20 catastrophic false approvals. The new artifact was rejected;
 `policy/adjudicator.joblib` remains unchanged.
 
+## E011: Identity-free post-decision confidence
+
+Status: retained.
+
+An HGB correctness model runs after every decision stage and may change only
+`confidence`. Case IDs, filenames, free-form applicant names, and sponsor IDs
+are excluded. Five-fold calibration improves Brier 0.075552 -> 0.062828
+(calibration 16.9779 -> 17.4869). The full fitted replay scores **135.1574**,
+up +0.9484 from E010, with all non-confidence fields byte-identical.
+
+## E012/E013: Selective RapidOCR and trust quarantine
+
+Status: rejected.
+
+Broad RapidOCR was rejected at 5.18 s/PDF on eight oversubscribed workers. An
+applicant-gated version runs only on identity-bearing scan pages where
+Tesseract did not recover the applicant. Promoting those reads into evidence
+improved extraction but lost -0.282 total and added one CFA, so that design was
+rejected. A second version placed every RapidOCR read in an output-only channel
+that never reached `Record`, risk flags, features, or adjudication.
+
+On a matched 200-case slice with full-corpus context it runs in 4.14 s/PDF with
+zero failures and scores 134.3045 versus 133.4312 for the Tesseract cache:
++0.1056 extraction, +0.6000 classification, +0.1677 calibration, +0.8733 total,
+and no CFA change. Classification/calibration include fresh-OCR variance, so a
+full 1,000-case run is required before claiming that delta.
+
+The required full 1,000-case four-worker rehearsal completed with zero failures
+but took 83,219 seconds (83.22 s/PDF), catastrophically beyond both the 6-second
+average and 90-minute total limits. All RapidOCR code and dependencies were
+removed. The 200-case result was a misleading warm-cache/runtime sample and is
+not part of the submission.
+
 ## E001: Runtime and artifact hardening
 
 Status: retained, score-neutral by construction.

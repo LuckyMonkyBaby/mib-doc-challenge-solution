@@ -26,3 +26,8 @@ answer-key value may be copied into this repository.
   particularly `AUDIT.md`, `mib/extract.py`, and `mib/pipeline.py`. The code here
   is independently implemented against this repository's evidence model. World
   rules were re-measured over all 1,000 public training rows.
+- Adapted the confidence-only post-ensemble architecture from Avinash Mohan's
+  MIT-licensed [`mohavinash/mib-doc-challenge`](https://github.com/mohavinash/mib-doc-challenge),
+  specifically `src/post_ensemble_confidence.py`. This implementation uses our
+  identity-free evidence features and a separately fitted artifact; no model,
+  prediction, case key, or participant artifact was copied.
