@@ -13,16 +13,17 @@ JSONL prediction per packet. Each prediction contains nine extracted fields,
 an `APPROVED`, `DENIED`, or `NEEDS_REVIEW` decision, and a calibrated
 confidence.
 
-The inherited upstream image scores **133.93 / 150** on the public training
-set. The
-repeated out-of-fold estimate is **128.53 / 150, SE 0.16**.
+The current release candidate scores **135.16 / 150** on the public training
+set. The inherited adjudicator's repeated out-of-fold estimate is
+**128.53 / 150, SE 0.16**; subsequent policy and confidence changes have
+separate gates documented in `EXPERIMENTS.md`.
 
 | Section | Training set | Out of fold |
 | --- | ---: | ---: |
-| Extraction | 44.16 / 50 | 44.15 / 50 |
-| Classification | 72.69 / 80 | 67.88 / 80 |
-| Calibration | 17.07 / 20 | 16.50 / 20 |
-| Mean confidence Brier | 0.0732 | 0.0874 |
+| Extraction | 44.28 / 50 | 44.15 / 50 |
+| Classification | 72.95 / 80 | 67.88 / 80 |
+| Calibration | 17.93 / 20 | 16.50 / 20 |
+| Mean confidence Brier | 0.0518 | 0.0874 |
 
 The training-set score is in-sample. The out-of-fold estimate uses repeated
 stratified cross-validation over ten fold assignments, so every held-out

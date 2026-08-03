@@ -4,17 +4,17 @@
 
 | Section | Training set | Out of fold |
 | --- | ---: | ---: |
-| Extraction | 44.16 / 50 | 44.15 / 50 |
-| Classification | 72.69 / 80 | 67.88 / 80 |
-| Calibration | 17.07 / 20 | 16.50 / 20 |
-| Total | **133.93 / 150** | **128.53 / 150, SE 0.16** |
-| Mean confidence Brier | 0.0732 | 0.0874 |
+| Extraction | 44.28 / 50 | 44.15 / 50 |
+| Classification | 72.95 / 80 | 67.88 / 80 |
+| Calibration | 17.93 / 20 | 16.50 / 20 |
+| Total | **135.16 / 150** | **128.53 / 150, SE 0.16** |
+| Mean confidence Brier | 0.0518 | 0.0874 |
 
 The training-set column is the shipped Docker image scored on all 1,000 labeled
 packets with the official evaluator. It is reproducible and in-sample: the model
 was fitted on those rows.
 
-The out-of-fold column is the estimate for unseen packets. Every held-out
+The out-of-fold column is the inherited adjudicator estimate for unseen packets. Every held-out
 prediction comes from a model that did not train on that packet, averaged over
 ten fold assignments. The gap between the columns is in-sample optimism, so the
 larger total should not be read as an expected score. Extraction is nearly
